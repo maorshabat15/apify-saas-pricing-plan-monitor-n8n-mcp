@@ -1,0 +1,152 @@
+{
+  "name": "SaaS Pricing Change Alert (Apify)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "weeksInterval": 1,
+              "triggerAtDay": [
+                1
+              ],
+              "triggerAtHour": 8
+            }
+          ]
+        }
+      },
+      "id": "1b0f6f0e-0c1a-4f6e-9a01-5c6b1d2a0001",
+      "name": "Every Monday 08:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/maor-data-labs~saas-pricing-plan-monitor/run-sync-get-dataset-items",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\n  \"pricingUrls\": [\n    \"https://supabase.com/pricing\",\n    \"https://n8n.io/pricing/\",\n    \"https://linear.app/pricing\",\n    \"https://resend.com/pricing\"\n  ],\n  \"useApifyProxy\": false,\n  \"maxConcurrency\": 4\n}",
+        "options": {
+          "timeout": 300000
+        }
+      },
+      "id": "1b0f6f0e-0c1a-4f6e-9a01-5c6b1d2a0002",
+      "name": "Run SaaS Pricing Plan Monitor",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        240,
+        0
+      ],
+      "notes": "Credential: \"Header Auth\" with Name = Authorization, Value = Bearer <your Apify API token>. Edit pricingUrls in the JSON body to watch your own competitors."
+    },
+    {
+      "parameters": {
+        "jsCode": "// Compares this run's plans with the previous run (kept in workflow static data).\n// Static data persists only for an ACTIVE workflow (production executions), not manual test runs.\nconst store = $getWorkflowStaticData('global');\nconst previous = store.lastPlans || {};\nconst current = {};\nconst changes = [];\nconst fmt = (p) => p.isEnterpriseCustom ? 'Custom' : (p.monthlyPrice === null ? 'n/a' : String(p.monthlyPrice));\n\nfor (const item of $input.all()) {\n  const page = item.json;\n  if (!page || !Array.isArray(page.plans)) continue;\n  const vendor = new URL(page.vendorUrl).hostname.replace(/^www\\./, '');\n  for (const plan of page.plans) {\n    const key = vendor + '|' + plan.planName.toLowerCase();\n    const snap = {\n      vendor,\n      planName: plan.planName,\n      currency: page.detectedCurrency,\n      monthlyPrice: plan.monthlyPrice,\n      annualMonthlyEquivalent: plan.annualMonthlyEquivalent,\n      isEnterpriseCustom: plan.isEnterpriseCustom,\n    };\n    current[key] = snap;\n    const before = previous[key];\n    if (!before) {\n      if (Object.keys(previous).length) changes.push({ vendor, kind: 'new plan', text: plan.planName + ' (' + fmt(snap) + ' ' + snap.currency + ')' });\n    } else if (before.monthlyPrice !== snap.monthlyPrice || before.isEnterpriseCustom !== snap.isEnterpriseCustom) {\n      changes.push({ vendor, kind: 'price change', text: plan.planName + ': ' + fmt(before) + ' -> ' + fmt(snap) + ' ' + snap.currency + '/mo' });\n    } else if (before.annualMonthlyEquivalent !== snap.annualMonthlyEquivalent) {\n      changes.push({ vendor, kind: 'annual price change', text: plan.planName + ': ' + before.annualMonthlyEquivalent + ' -> ' + snap.annualMonthlyEquivalent + ' ' + snap.currency + '/mo billed yearly' });\n    }\n  }\n}\n// Plans that disappeared (only for vendors captured in this run, so a failed page is not reported as \"removed\").\nconst seenVendors = new Set(Object.values(current).map((p) => p.vendor));\nfor (const [key, before] of Object.entries(previous)) {\n  if (!current[key] && seenVendors.has(before.vendor)) changes.push({ vendor: before.vendor, kind: 'plan removed', text: before.planName });\n}\n\nstore.lastPlans = current;\nstore.lastRunAt = new Date().toISOString();\nif (!changes.length) return []; // nothing changed (or first run = baseline saved): stop here, no alert.\n\nconst lines = changes.map((c) => '- ' + c.vendor + ' | ' + c.kind + ': ' + c.text);\nreturn [{ json: { changeCount: changes.length, changes, message: 'SaaS pricing changes detected (' + changes.length + '):\\n' + lines.join('\\n') } }];"
+      },
+      "id": "1b0f6f0e-0c1a-4f6e-9a01-5c6b1d2a0003",
+      "name": "Compare with previous run",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        480,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "operation": "post",
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "#pricing-alerts",
+          "mode": "name"
+        },
+        "text": "={{ $json.message }}",
+        "otherOptions": {}
+      },
+      "id": "1b0f6f0e-0c1a-4f6e-9a01-5c6b1d2a0004",
+      "name": "Slack alert",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [
+        720,
+        -100
+      ],
+      "notes": "Pick your Slack credential and channel. Delete this node if you only use Telegram."
+    },
+    {
+      "parameters": {
+        "chatId": "YOUR_TELEGRAM_CHAT_ID",
+        "text": "={{ $json.message }}",
+        "additionalFields": {
+          "disable_web_page_preview": true
+        }
+      },
+      "id": "1b0f6f0e-0c1a-4f6e-9a01-5c6b1d2a0005",
+      "name": "Telegram alert",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        720,
+        100
+      ],
+      "notes": "Pick your Telegram bot credential and set the chat ID. Delete this node if you only use Slack."
+    }
+  ],
+  "connections": {
+    "Every Monday 08:00": {
+      "main": [
+        [
+          {
+            "node": "Run SaaS Pricing Plan Monitor",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run SaaS Pricing Plan Monitor": {
+      "main": [
+        [
+          {
+            "node": "Compare with previous run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Compare with previous run": {
+      "main": [
+        [
+          {
+            "node": "Slack alert",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Telegram alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "active": false,
+  "tags": []
+}
