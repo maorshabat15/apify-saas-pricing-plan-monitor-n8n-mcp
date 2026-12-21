@@ -49,3 +49,16 @@ SaaS pricing changes detected (3):
 - A page that fails to load (blocked, client-rendered only) is skipped. Its plans are **not** reported as "removed".
 - Want daily checks? Change the trigger interval in *Every Monday 08:00*.
 - Field descriptions and limitations: see the [Actor page on Apify Store](https://apify.com/maor-data-labs/saas-pricing-plan-monitor).
+
+<!-- related-actors:start -->
+## Related B2B Automation Actors by Maor Data Labs
+
+Other ready-to-run Apify Actors from the same publisher, each with a free n8n workflow template:
+
+- **[Shopify App Store Vendor Leads](https://apify.com/maor-data-labs/shopify-app-store-vendor-leads)** — Shopify App Store apps with vendor, website, rating and contact details. n8n template: [apify-shopify-app-store-vendor-leads-n8n-mcp](https://github.com/maorshabat15/apify-shopify-app-store-vendor-leads-n8n-mcp)
+- **[Shopify Catalog & Price Monitor](https://apify.com/maor-data-labs/shopify-b2b-catalog-monitor)** — products, prices, discounts, SKUs and stock from any Shopify store. n8n template: [apify-shopify-b2b-catalog-monitor-n8n-mcp](https://github.com/maorshabat15/apify-shopify-b2b-catalog-monitor-n8n-mcp)
+- **[WooCommerce Store API Extractor](https://apify.com/maor-data-labs/woocommerce-store-api-extractor)** — products, prices and stock from WooCommerce stores, no login needed. n8n template: [apify-woocommerce-store-api-extractor-n8n-mcp](https://github.com/maorshabat15/apify-woocommerce-store-api-extractor-n8n-mcp)
+- **[Schema.org Business Lead Extractor](https://apify.com/maor-data-labs/schema-org-business-lead-extractor)** — company name, phone, email, address and socials from business websites. n8n template: [apify-schema-org-business-lead-extractor-n8n-mcp](https://github.com/maorshabat15/apify-schema-org-business-lead-extractor-n8n-mcp)
+
+All Actors: [apify.com/maor-data-labs](https://apify.com/maor-data-labs)
+<!-- related-actors:end -->
